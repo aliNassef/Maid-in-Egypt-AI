@@ -1,0 +1,39 @@
+{
+  "name": "maid-in-egypt-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI sales assistant backend for Maid in Egypt (Midas Misr)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
+    "postinstall": "prisma generate",
+    "test": "node --test",
+    "smoke": "node --env-file=.env scripts/smoke.js",
+    "check:gemini": "node --env-file=.env scripts/check-gemini.js",
+    "docs:export": "node --env-file-if-exists=.env scripts/export-openapi.js",
+    "apidog:push": "node --env-file-if-exists=.env scripts/apidog-push.js"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "helmet": "^8.1.0",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.0",
+    "supertest": "^7.1.0"
+  }
+}

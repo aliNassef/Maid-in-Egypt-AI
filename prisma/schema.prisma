@@ -1,0 +1,203 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StayType {
+  stay_in
+  stay_out
+  both
+
+  @@map("stay_type")
+}
+
+enum Channel {
+  app
+  whatsapp
+
+  @@map("channel")
+}
+
+enum ConversationStatus {
+  bot
+  handoff
+  closed
+
+  @@map("conversation_status")
+}
+
+enum MessageRole {
+  user
+  model
+
+  @@map("message_role")
+}
+
+enum LeadStatus {
+  open
+  contacted
+  converted
+  lost
+
+  @@map("lead_status")
+}
+
+enum OrderStatus {
+  pending_confirmation
+  confirmed
+  cancelled
+
+  @@map("order_status")
+}
+
+model Service {
+  code   String        @id
+  nameAr String        @map("name_ar")
+  maids  MaidService[]
+  leads  Lead[]
+
+  @@map("services")
+}
+
+model Maid {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  firstName        String        @map("first_name")
+  nationality      String        @db.Char(2)
+  yearsExperience  Int           @map("years_experience") @db.SmallInt
+  stayType         StayType      @map("stay_type")
+  monthlySalaryEgp Int           @map("monthly_salary_egp")
+  area             String
+  languages        String[]
+  rating           Decimal?      @db.Decimal(2, 1)
+  isAvailable      Boolean       @default(true) @map("is_available")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  private          MaidPrivate?
+  services         MaidService[]
+  orderChoices     OrderChoice[]
+
+  @@index([isAvailable, stayType, monthlySalaryEgp])
+  @@map("maids")
+}
+
+/// Sensitive data lives in its own table so the agent's queries never select it by accident.
+model MaidPrivate {
+  maidId     String  @id @map("maid_id") @db.Uuid
+  phone      String
+  nationalId String? @map("national_id")
+  address    String?
+  maid       Maid    @relation(fields: [maidId], references: [id], onDelete: Cascade)
+
+  @@map("maid_private")
+}
+
+model MaidService {
+  serviceCode String  @map("service_code")
+  maidId      String  @map("maid_id") @db.Uuid
+  service     Service @relation(fields: [serviceCode], references: [code])
+  maid        Maid    @relation(fields: [maidId], references: [id], onDelete: Cascade)
+
+  @@id([serviceCode, maidId])
+  @@map("maid_services")
+}
+
+model Client {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone         String         @unique
+  name          String?
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  conversations Conversation[]
+  leads         Lead[]
+
+  @@map("clients")
+}
+
+model Conversation {
+  id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientId  String             @map("client_id") @db.Uuid
+  channel   Channel            @default(app)
+  status    ConversationStatus @default(bot)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  client    Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  leads     Lead[]
+  handoffs  Handoff[]
+
+  @@index([clientId, status])
+  @@map("conversations")
+}
+
+/// content holds the raw Gemini Content object ({role, parts}) so thought signatures survive between turns.
+model Message {
+  id             BigInt       @id @default(autoincrement())
+  conversationId String       @map("conversation_id") @db.Uuid
+  role           MessageRole
+  content        Json
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, id])
+  @@map("messages")
+}
+
+model Lead {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientId       String        @map("client_id") @db.Uuid
+  conversationId String?       @map("conversation_id") @db.Uuid
+  serviceCode    String        @map("service_code")
+  stayType       StayType      @map("stay_type")
+  area           String
+  budgetEgp      Int?          @map("budget_egp")
+  notes          String?
+  status         LeadStatus    @default(open)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  client         Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  service        Service       @relation(fields: [serviceCode], references: [code])
+  orders         Order[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@map("leads")
+}
+
+model Order {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId    String        @map("lead_id") @db.Uuid
+  status    OrderStatus   @default(pending_confirmation)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  lead      Lead          @relation(fields: [leadId], references: [id])
+  choices   OrderChoice[]
+
+  @@index([leadId])
+  @@map("orders")
+}
+
+/// The client picks 3 maids in order of preference, so a replacement is ready if the first one does not fit.
+model OrderChoice {
+  orderId    String @map("order_id") @db.Uuid
+  preference Int    @db.SmallInt
+  maidId     String @map("maid_id") @db.Uuid
+  order      Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  maid       Maid   @relation(fields: [maidId], references: [id])
+
+  @@id([orderId, preference])
+  @@unique([orderId, maidId])
+  @@map("order_choices")
+}
+
+model Handoff {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String       @map("conversation_id") @db.Uuid
+  reason         String
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt     DateTime?    @map("resolved_at") @db.Timestamptz(3)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([resolvedAt, createdAt])
+  @@map("handoffs")
+}
