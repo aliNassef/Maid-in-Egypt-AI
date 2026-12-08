@@ -64,6 +64,17 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/chat/messages -Hea
 - **مزامنة بأمر واحد:** حط `APIDOG_ACCESS_TOKEN` (الصورة الشخصية ← Account Settings ← API Access Token) و`APIDOG_PROJECT_ID` (Project Settings ← Basic Settings) في `.env`، وبعدين `npm run apidog:push`. بيعمل merge مع الـ endpoints الموجودة، ومابيمسحش أي حاجة مش موجودة في الـ spec.
 - في Apidog حط قيمة `x-api-key` في الـ Environment مش جوه الـ endpoint، عشان ماتتحفظش في المشروع.
 
+## النشر على Render (مجانًا للتجربة)
+
+`render.yaml` بيعمل web service ببلان مجاني وقاعدة PostgreSQL مجانية، الاتنين في Frankfurt.
+
+1. ادخل [Render](https://dashboard.render.com) بحساب GitHub.
+2. New ← Blueprint، واختار الـ repo ده.
+3. Render هيطلب `GEMINI_API_KEY`. حط المفتاح، و`API_KEY` بيتولّد لوحده (هتلاقيه في Environment بتاع الـ service).
+4. بعد الـ deploy، الـ URL هيبقى زي `https://maid-in-egypt-ai.onrender.com`، والـ docs على `/docs`.
+
+الـ migrations والـ seed بيشتغلوا مع كل تشغيل للسيرفر. حدود الخطة المجانية: السيرفر بينام بعد 15 دقيقة من غير طلبات وأول طلب بعدها بياخد حوالي دقيقة، وقاعدة البيانات المجانية بتنتهي بعد 30 يوم.
+
 ## الهيكل
 
 ```

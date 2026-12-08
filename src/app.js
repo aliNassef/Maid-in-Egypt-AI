@@ -9,6 +9,7 @@ import { createChatRouter } from './routes/chat.routes.js';
 export function createApp({ chatService, apiKey, docs = false, logger = console }) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1); // behind one proxy on Render and similar hosts
 
   if (docs) {
     // Mounted before helmet: its strict CSP (upgrade-insecure-requests) breaks Swagger UI over plain http on localhost.

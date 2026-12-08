@@ -1,0 +1,36 @@
+# Render Blueprint: one free web service + one free Postgres, both in Frankfurt (closest Render region to Egypt).
+# Deploy: Render dashboard → New → Blueprint → pick this repo. Render asks you for GEMINI_API_KEY.
+# Free limits: the web service sleeps after 15 min idle (first request then takes ~1 min),
+# and the free database expires 30 days after creation.
+services:
+  - type: web
+    name: maid-in-egypt-ai
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci
+    # Free instances have no pre-deploy step or shell, so migrations and the seed run on every start.
+    # Both are safe to repeat: migrate deploy skips applied migrations, and the seed skips maids if any exist.
+    startCommand: npm run db:deploy && npm run db:seed && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: maid-db
+          property: connectionString
+      - key: API_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+
+databases:
+  - name: maid-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    databaseName: maid_in_egypt
+    user: maid
